@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from typing import Optional
-from database import init_db
+from database import init_db, get_connection, row_to_task
 
 app = FastAPI(
     title="Task API",
@@ -35,16 +35,21 @@ def health():
 
 @app.get("/tasks")
 def get_tasks():
-    """Returns the full list of tasks."""
-    return tasks
+    """Returns the full list of tasks, read live from SQLite."""
+    conn = get_connection()
+    rows = conn.execute("SELECT * FROM tasks").fetchall()
+    conn.close()
+    return [row_to_task(r) for r in rows]
 
 @app.get("/tasks/{task_id}")
 def get_task(task_id: int):
-    """Returns a single task by id, or 404 if it doesn't exist."""
-    for task in tasks:
-        if task["id"] == task_id:
-            return task
-    raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+    """Returns a single task by id, read from SQLite. 404 if it doesn't exist."""
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    conn.close()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+    return row_to_task(row)
 
 @app.post("/tasks", status_code=201)
 def create_task(new_task: TaskCreate):
