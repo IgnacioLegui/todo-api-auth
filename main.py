@@ -53,13 +53,20 @@ def get_task(task_id: int):
 
 @app.post("/tasks", status_code=201)
 def create_task(new_task: TaskCreate):
-    """Creates a new task. Title must not be empty."""
+    """Creates a new task in SQLite. Title must not be empty."""
     if not new_task.title.strip():
         raise HTTPException(status_code=400, detail="Title cannot be empty")
-    next_id = max((t["id"] for t in tasks), default=0) + 1
-    task = {"id": next_id, "title": new_task.title, "done": False}
-    tasks.append(task)
-    return task
+
+    conn = get_connection()
+    cur = conn.execute(
+        "INSERT INTO tasks (title, done) VALUES (?, ?)",
+        (new_task.title, 0),
+    )
+    conn.commit()
+    new_id = cur.lastrowid
+    row = conn.execute("SELECT * FROM tasks WHERE id = ?", (new_id,)).fetchone()
+    conn.close()
+    return row_to_task(row)
 
 @app.put("/tasks/{task_id}")
 def update_task(task_id: int, update: TaskUpdate):
