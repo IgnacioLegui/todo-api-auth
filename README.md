@@ -48,12 +48,12 @@ file is git-ignored, so every clone starts fresh.
 
 ```
 HTTP/1.1 200 OK
-date: Fri, 24 Jul 2026 03:28:38 GMT
+date: Fri, 24 Jul 2026 03:35:11 GMT
 server: uvicorn
-content-length: 2
+content-length: 150
 content-type: application/json
 
-[]
+[{"id":5,"title":"Buy milk and eggs","done":true},{"id":6,"title":"Walk the dog","done":false},{"id":7,"title":"Finish CRUD assignment","done":false}]
 ```
 
 ## Exploring the database by hand
