@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from typing import Optional
 from database import init_db, get_connection, row_to_task
+from supabase_client import supabase
 
 app = FastAPI(
     title="Task API",
