@@ -24,6 +24,10 @@ class TaskUpdate(BaseModel):
     title: Optional[str] = None
     done: Optional[bool] = None
 
+class AuthCredentials(BaseModel):
+    email: str
+    password: str
+
 @app.get("/")
 def root():
     """Basic info about this API and its endpoints."""
@@ -109,3 +113,39 @@ def delete_task(task_id: int):
     conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
     conn.commit()
     conn.close()
+
+@app.post("/auth/signup", status_code=201)
+def signup(credentials: AuthCredentials):
+    """Creates a new user account via Supabase Auth."""
+    if not credentials.email.strip() or not credentials.password.strip():
+        raise HTTPException(status_code=400, detail="Email and password are required")
+    try:
+        result = supabase.auth.sign_up({
+            "email": credentials.email,
+            "password": credentials.password,
+        })
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {
+        "id": result.user.id,
+        "email": result.user.email,
+        "created_at": str(result.user.created_at),
+    }
+
+
+@app.post("/auth/login")
+def login(credentials: AuthCredentials):
+    """Logs a user in via Supabase Auth and returns their tokens."""
+    if not credentials.email.strip() or not credentials.password.strip():
+        raise HTTPException(status_code=400, detail="Email and password are required")
+    try:
+        result = supabase.auth.sign_in_with_password({
+            "email": credentials.email,
+            "password": credentials.password,
+        })
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid login credentials")
+    return {
+        "access_token": result.session.access_token,
+        "refresh_token": result.session.refresh_token,
+    }
