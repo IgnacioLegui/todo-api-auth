@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from typing import Optional
 from database import init_db, get_connection, row_to_task
 from supabase_client import supabase
+from fastapi import Request
 
 app = FastAPI(
     title="Task API",
@@ -149,3 +150,18 @@ def login(credentials: AuthCredentials):
         "access_token": result.session.access_token,
         "refresh_token": result.session.refresh_token,
     }
+
+@app.get("/public/info")
+def public_info():
+    """Open to anyone, no auth required."""
+    return {"message": "Welcome stranger! This info is public."}
+
+
+@app.get("/protected/profile")
+def protected_profile(request: Request):
+    """Requires a bearer token to be present. Not verified against
+    Supabase yet — that's Stage 3. For now, just checks one was sent."""
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer ") or len(auth_header) <= len("Bearer "):
+        raise HTTPException(status_code=401, detail="Access token required")
+    return {"message": "Token was present (not yet verified)"}
