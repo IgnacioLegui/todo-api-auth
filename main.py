@@ -4,6 +4,8 @@ from typing import Optional
 from database import init_db, get_connection, row_to_task
 from supabase_client import supabase
 from fastapi import FastAPI, HTTPException, Request, Header
+from fastapi import Depends
+from auth_guard import get_current_user
 
 app = FastAPI(
     title="Task API",
@@ -158,24 +160,21 @@ def public_info():
 
 
 @app.get("/protected/profile")
-def protected_profile(authorization: str = Header(default=None)):
-    """Verifies the bearer token against Supabase. Returns the user's
-    safe metadata if valid, 401 if missing, malformed, or invalid."""
-    if not authorization or not authorization.startswith("Bearer ") or len(authorization) <= len("Bearer "):
-        raise HTTPException(status_code=401, detail="Access token required")
-
-    token = authorization.removeprefix("Bearer ").strip()
-
-    try:
-        result = supabase.auth.get_user(token)
-    except Exception:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
-
-    if result is None or result.user is None:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
-
+def protected_profile(user=Depends(get_current_user)):
+    """Requires a valid token, verified by the reusable guard."""
     return {
-        "id": result.user.id,
-        "email": result.user.email,
-        "created_at": str(result.user.created_at),
+        "id": user.id,
+        "email": user.email,
+        "created_at": str(user.created_at),
     }
+
+@app.get("/protected/dashboard")
+def protected_dashboard(user=Depends(get_current_user)):
+    """A second protected route, using the exact same guard —
+    no new auth code written here."""
+    return {"message": f"Welcome to your dashboard, {user.email}"}
+
+@app.post("/auth/logout", status_code=204)
+def logout(user=Depends(get_current_user)):
+    """Ends the user's session via Supabase. Protected — needs a valid token."""
+    supabase.auth.sign_out()
