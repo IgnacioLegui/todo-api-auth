@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from typing import Optional
 from database import init_db, get_connection, row_to_task
 from supabase_client import supabase
-from fastapi import Request
+from fastapi import FastAPI, HTTPException, Request, Header
 
 app = FastAPI(
     title="Task API",
@@ -158,10 +158,24 @@ def public_info():
 
 
 @app.get("/protected/profile")
-def protected_profile(request: Request):
-    """Requires a bearer token to be present. Not verified against
-    Supabase yet — that's Stage 3. For now, just checks one was sent."""
-    auth_header = request.headers.get("Authorization")
-    if not auth_header or not auth_header.startswith("Bearer ") or len(auth_header) <= len("Bearer "):
+def protected_profile(authorization: str = Header(default=None)):
+    """Verifies the bearer token against Supabase. Returns the user's
+    safe metadata if valid, 401 if missing, malformed, or invalid."""
+    if not authorization or not authorization.startswith("Bearer ") or len(authorization) <= len("Bearer "):
         raise HTTPException(status_code=401, detail="Access token required")
-    return {"message": "Token was present (not yet verified)"}
+
+    token = authorization.removeprefix("Bearer ").strip()
+
+    try:
+        result = supabase.auth.get_user(token)
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    if result is None or result.user is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    return {
+        "id": result.user.id,
+        "email": result.user.email,
+        "created_at": str(result.user.created_at),
+    }
