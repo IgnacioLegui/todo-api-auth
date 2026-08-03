@@ -1,15 +1,19 @@
-from fastapi import HTTPException, Header
+from fastapi import HTTPException, Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from supabase_client import supabase
 
+bearer_scheme = HTTPBearer(auto_error=False)
 
-def get_current_user(authorization: str = Header(default=None)):
+
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)):
     """Reusable guard: verifies the bearer token against Supabase.
-    Raises 401 if missing, malformed, or invalid. Returns the user
-    if valid — FastAPI injects this into any route that depends on it."""
-    if not authorization or not authorization.startswith("Bearer ") or len(authorization) <= len("Bearer "):
+    Raises 401 if missing or invalid. Using HTTPBearer here also
+    registers a proper security scheme, so /docs shows the Authorize
+    padlock on every route that depends on this function."""
+    if credentials is None or not credentials.credentials:
         raise HTTPException(status_code=401, detail="Access token required")
 
-    token = authorization.removeprefix("Bearer ").strip()
+    token = credentials.credentials
 
     try:
         result = supabase.auth.get_user(token)
